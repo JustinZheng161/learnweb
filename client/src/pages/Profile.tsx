@@ -34,8 +34,10 @@ export default function Profile() {
   const [editForm, setEditForm] = useState({ username: '', bio: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [stats, setStats] = useState({ notes: 0, views: 0, comments: 0 });
+  const [stats, setStats] = useState({ notes: 0, views: 0, comments: 0, forumPosts: 0 });
   const [saving, setSaving] = useState(false);
+  const [userComments, setUserComments] = useState<any[]>([]);
+  const [userForumPosts, setUserForumPosts] = useState<any[]>([]);
 
   const isOwnProfile = !userId || (currentUser && currentUser.id === userId);
   const targetUserId = userId || currentUser?.id;
@@ -45,6 +47,20 @@ export default function Profile() {
       fetchProfile(targetUserId);
     }
   }, [targetUserId]);
+
+  useEffect(() => {
+    if (!targetUserId) return;
+    if (activeTab === 'comments' && userComments.length === 0) {
+      users.getUserComments(targetUserId, { limit: 20 }).then(data => {
+        setUserComments(data?.comments || []);
+      }).catch(() => {});
+    }
+    if (activeTab === 'forum' && userForumPosts.length === 0) {
+      users.getUserForumPosts(targetUserId, { limit: 20 }).then(data => {
+        setUserForumPosts(data?.posts || []);
+      }).catch(() => {});
+    }
+  }, [activeTab, targetUserId]);
 
   const fetchProfile = async (uid: string) => {
     try {
@@ -358,16 +374,52 @@ export default function Profile() {
           )}
 
           {activeTab === 'comments' && (
-            <div className="text-center py-12">
-              <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">评论功能即将上线</p>
+            <div>
+              {userComments.length === 0 ? (
+                <div className="text-center py-12">
+                  <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">暂无评论</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {userComments.map((comment: any) => (
+                    <div key={comment.id} className="p-4 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                      <p className="text-sm text-gray-700 line-clamp-2">{comment.content}</p>
+                      <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
+                        {comment.note_title && (
+                          <Link to={`/notes/${comment.note_id}`} className="text-primary-500 hover:underline truncate max-w-[200px]">
+                            {comment.note_title}
+                          </Link>
+                        )}
+                        <span>{format(new Date(comment.created_at), 'yyyy-MM-dd HH:mm', { locale: zhCN })}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === 'forum' && (
-            <div className="text-center py-12">
-              <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">论坛帖子功能即将上线</p>
+            <div>
+              {userForumPosts.length === 0 ? (
+                <div className="text-center py-12">
+                  <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">暂无帖子</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {userForumPosts.map((post: any) => (
+                    <Link key={post.id} to={`/forum/${post.id}`} className="block p-4 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                      <h4 className="font-medium text-gray-900 hover:text-primary-600 truncate">{post.title}</h4>
+                      <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                        {post.category_name && <span className="px-2 py-0.5 bg-gray-100 rounded-full">{post.category_name}</span>}
+                        <span>{format(new Date(post.created_at), 'yyyy-MM-dd', { locale: zhCN })}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

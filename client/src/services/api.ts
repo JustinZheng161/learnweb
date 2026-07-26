@@ -249,8 +249,35 @@ export const users = {
     return transformPaginated<Note>(data, 'notes');
   },
 
-  getUserStats: (userId: string) =>
-    request<{ notes: number; views: number; comments: number }>(`/users/${userId}/stats`),
+  getUserStats: async (userId: string) => {
+    const data = await request<{ note_count: number; comment_count: number; forum_post_count: number }>(`/users/${userId}/stats`);
+    return {
+      notes: data.note_count || 0,
+      views: 0, // Not tracked yet
+      comments: data.comment_count || 0,
+      forumPosts: data.forum_post_count || 0,
+    };
+  },
+
+  getUserComments: async (userId: string, params?: { page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) query.append(key, String(value));
+      });
+    }
+    return request<any>(`/users/${userId}/comments?${query.toString()}`);
+  },
+
+  getUserForumPosts: async (userId: string, params?: { page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) query.append(key, String(value));
+      });
+    }
+    return request<any>(`/users/${userId}/forum-posts?${query.toString()}`);
+  },
 };
 
 // Admin API

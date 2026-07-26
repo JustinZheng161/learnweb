@@ -163,4 +163,70 @@ router.get('/:id/stats', (req: Request, res: Response): void => {
   }
 });
 
+// Get user's comments
+router.get('/:id/comments', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { page = '1', limit = '20' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = Math.min(50, parseInt(limit as string) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    const countResult = db.prepare('SELECT COUNT(*) as total FROM comments WHERE user_id = ?').get(id) as any;
+    const total = countResult.total;
+
+    const comments = db.prepare(`
+      SELECT c.*, n.title as note_title
+      FROM comments c
+      LEFT JOIN notes n ON c.note_id = n.id
+      WHERE c.user_id = ?
+      ORDER BY c.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(id, limitNum, offset);
+
+    res.json({
+      success: true,
+      data: {
+        comments,
+        pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+// Get user's forum posts
+router.get('/:id/forum-posts', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { page = '1', limit = '20' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = Math.min(50, parseInt(limit as string) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    const countResult = db.prepare('SELECT COUNT(*) as total FROM forum_posts WHERE user_id = ?').get(id) as any;
+    const total = countResult.total;
+
+    const posts = db.prepare(`
+      SELECT fp.*, fc.name as category_name
+      FROM forum_posts fp
+      LEFT JOIN forum_categories fc ON fp.category_id = fc.id
+      WHERE fp.user_id = ?
+      ORDER BY fp.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(id, limitNum, offset);
+
+    res.json({
+      success: true,
+      data: {
+        posts,
+        pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
 export default router;

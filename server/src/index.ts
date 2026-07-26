@@ -22,10 +22,12 @@ import voiceRoutes from './routes/voice';
 // Simple in-memory rate limiter
 const loginAttempts = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
-const MAX_ATTEMPTS = 10;
+const MAX_ATTEMPTS = 30; // Increased from 10
 
 const rateLimiter = (req: Request, res: Response, next: NextFunction): void => {
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  // Use X-Forwarded-For header to get real client IP behind proxy
+  const forwarded = req.headers['x-forwarded-for'];
+  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0]?.trim()) || req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
   const record = loginAttempts.get(ip);
 
