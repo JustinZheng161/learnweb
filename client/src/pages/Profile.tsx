@@ -149,13 +149,25 @@ export default function Profile() {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    
+    // Validate file
+    if (!file.type.startsWith('image/')) {
+      alert('请选择图片文件（jpg, png, gif, webp）');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert('图片大小不能超过5MB');
+      return;
+    }
+    
     setUploadingAvatar(true);
     try {
       const result = await upload.uploadImage(file);
       await users.updateProfile({ avatar: result.url });
       await updateProfile();
+      alert('头像更新成功！');
     } catch (err: any) {
-      alert(err.message || '头像上传失败');
+      alert(err.message || '头像上传失败，请重试');
     } finally {
       setUploadingAvatar(false);
     }
@@ -194,10 +206,10 @@ export default function Profile() {
           <div className="flex items-center space-x-4">
             <div className="relative group">
               {profileUser?.avatar ? (
-                <img src={profileUser.avatar} alt="" className="w-20 h-20 rounded-full object-cover" />
+                <img src={profileUser.avatar} alt="" className="w-20 h-20 rounded-full object-cover border-2 border-white shadow" />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-primary-500 flex items-center justify-center">
-                  <User className="h-10 w-10 text-white" />
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center border-2 border-white shadow">
+                  <span className="text-2xl font-bold text-white">{profileUser?.username?.[0]?.toUpperCase() || 'U'}</span>
                 </div>
               )}
               {isOwnProfile && (

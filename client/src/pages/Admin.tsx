@@ -578,7 +578,7 @@ export default function Admin() {
         <div className="space-y-4">
           {/* Log Stats */}
           {logStats && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <p className="text-xs text-gray-500">总请求数</p>
                 <p className="text-xl font-bold text-gray-900">{logStats.totalRequests}</p>
@@ -594,6 +594,14 @@ export default function Admin() {
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <p className="text-xs text-gray-500">匿名请求</p>
                 <p className="text-xl font-bold text-orange-600">{logStats.anonymousRequests}</p>
+              </div>
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-xs text-gray-500">平均耗时</p>
+                <p className={`text-xl font-bold ${
+                  logStats.avgResponseTime < 100 ? 'text-green-600' :
+                  logStats.avgResponseTime < 500 ? 'text-yellow-600' :
+                  'text-red-600'
+                }`}>{logStats.avgResponseTime}ms</p>
               </div>
             </div>
           )}
@@ -665,6 +673,8 @@ export default function Admin() {
                     <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">路径</th>
                     <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">用户</th>
                     <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">状态</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">耗时</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">请求体</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -697,6 +707,16 @@ export default function Admin() {
                           log.status < 500 ? 'bg-yellow-50 text-yellow-600' :
                           'bg-red-50 text-red-600'
                         }`}>{log.status}</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-gray-500">
+                        <span className={`${
+                          log.response_time < 100 ? 'text-green-600' :
+                          log.response_time < 500 ? 'text-yellow-600' :
+                          'text-red-600'
+                        }`}>{log.response_time}ms</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-gray-500 max-w-[200px] truncate" title={log.body_summary}>
+                        {log.body_summary || '-'}
                       </td>
                     </tr>
                   ))}

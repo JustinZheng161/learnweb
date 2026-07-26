@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 import { forum } from '../services/api';
 import { ForumPost as ForumPostType, ForumReply } from '../types';
 import ReactMarkdown from 'react-markdown';
@@ -28,6 +29,7 @@ import { zhCN } from 'date-fns/locale';
 export default function ForumPost() {
   const { id } = useParams<{ id: string }>();
   const { user, isAuthenticated } = useAuth();
+  const { locale } = useI18n();
   const navigate = useNavigate();
   const [post, setPost] = useState<ForumPostType | null>(null);
   const [replies, setReplies] = useState<ForumReply[]>([]);
@@ -190,7 +192,7 @@ export default function ForumPost() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ target_lang: 'en' }),
+        body: JSON.stringify({ target_lang: locale === 'zh' ? 'en' : 'zh' }),
       });
       const data = await response.json();
       if (data.success) {
@@ -475,7 +477,7 @@ export default function ForumPost() {
               ) : (
                 <Languages className="h-4 w-4" />
               )}
-              <span>{translatedContent ? '显示原文' : '翻译'}</span>
+              <span>{translatedContent ? '显示原文' : (locale === 'zh' ? '翻译为英文' : 'Translate to Chinese')}</span>
             </button>
             <button
               onClick={() => setShareModalOpen(true)}

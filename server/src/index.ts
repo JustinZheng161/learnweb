@@ -97,7 +97,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Access logging
+// Enhanced access logging
 const accessLogs: Array<{
   id: number;
   ip: string;
@@ -106,8 +106,10 @@ const accessLogs: Array<{
   user_id: string | null;
   username: string | null;
   status: number;
+  response_time: number;
   user_agent: string;
   referer: string;
+  body_summary: string;
   created_at: string;
 }> = [];
 let logIdCounter = 0;
@@ -133,8 +135,19 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
                req.ip || req.socket.remoteAddress || 'unknown';
 
-    // Only log API requests, skip static files
+    // Only log API requests
     if (req.path.startsWith('/api/')) {
+      // Sanitize body (remove passwords, tokens)
+      let bodySummary = '';
+      if (req.body && (req.method === 'POST' || req.method === 'PUT')) {
+        const sanitized = { ...req.body };
+        delete sanitized.password;
+        delete sanitized.currentPassword;
+        delete sanitized.newPassword;
+        delete sanitized.token;
+        bodySummary = JSON.stringify(sanitized).substring(0, 200);
+      }
+
       accessLogs.unshift({
         id: ++logIdCounter,
         ip,
@@ -143,14 +156,15 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         user_id: userId,
         username: username,
         status: res.statusCode,
+        response_time: duration,
         user_agent: req.headers['user-agent'] || '',
         referer: req.headers.referer || '',
+        body_summary: bodySummary,
         created_at: new Date().toISOString(),
       });
 
-      // Keep only last 1000 logs in memory
-      if (accessLogs.length > 1000) {
-        accessLogs.length = 1000;
+      if (accessLogs.length > 2000) {
+        accessLogs.length = 2000;
       }
     }
 
@@ -226,6 +240,11 @@ app.get('/api/admin/logs/stats', adminAuth, (req: Request, res: Response): void 
   const anonymousRequests = accessLogs.filter(l => !l.user_id).length;
   const totalRequests = accessLogs.length;
 
+  // Average response time
+  const avgResponseTime = totalRequests > 0
+    ? Math.round(accessLogs.reduce((sum, l) => sum + (l.response_time || 0), 0) / totalRequests)
+    : 0;
+
   // Top IPs
   const ipCounts: Record<string, number> = {};
   accessLogs.forEach(l => { ipCounts[l.ip] = (ipCounts[l.ip] || 0) + 1; });
@@ -249,6 +268,7 @@ app.get('/api/admin/logs/stats', adminAuth, (req: Request, res: Response): void 
       uniqueUsers,
       anonymousRequests,
       totalRequests,
+      avgResponseTime,
       topIPs,
       topPaths,
     }

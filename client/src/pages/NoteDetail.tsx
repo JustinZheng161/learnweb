@@ -41,9 +41,13 @@ export default function NoteDetail() {
 
   useEffect(() => {
     if (user && note) {
-      users.checkFavorite(user.id, note.id).then(data => {
-        setIsFavorited(data.favorited);
-      }).catch(() => {});
+      users.checkFavorite(user.id, note.id, 'note')
+        .then(data => {
+          setIsFavorited(data?.favorited || false);
+        })
+        .catch(() => {
+          setIsFavorited(false);
+        });
     }
   }, [user, note]);
 
@@ -84,13 +88,16 @@ export default function NoteDetail() {
   };
 
   const handleToggleFavorite = async () => {
-    if (!user || !note) return;
+    if (!user || !note) {
+      alert('请先登录');
+      return;
+    }
     setTogglingFavorite(true);
     try {
       const result = await users.toggleFavorite(user.id, { item_id: note.id, item_type: 'note' });
       setIsFavorited(result.favorited);
-    } catch (err) {
-      alert('操作失败');
+    } catch (err: any) {
+      alert(err.message || '操作失败，请重试');
     } finally {
       setTogglingFavorite(false);
     }

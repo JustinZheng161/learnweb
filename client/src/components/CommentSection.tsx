@@ -39,11 +39,17 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
     fetchComments();
   }, [noteId]);
 
+  const mapCommentAuthor = (c: any): Comment => ({
+    ...c,
+    author: c.author || (c.username ? { id: c.user_id, username: c.username, avatar: c.avatar, email: '', role: '', created_at: '' } : undefined),
+    replies: c.replies?.map(mapCommentAuthor),
+  });
+
   const fetchComments = async () => {
     try {
       setLoading(true);
       const data = await comments.getComments(noteId);
-      setCommentList(data);
+      setCommentList((data as any[]).map(mapCommentAuthor));
     } catch (error) {
       console.error('Failed to fetch comments:', error);
     } finally {
@@ -149,8 +155,8 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
             className="h-8 w-8 rounded-full object-cover flex-shrink-0"
           />
         ) : (
-          <div className="h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
-            <User className="h-4 w-4 text-gray-500" />
+          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center flex-shrink-0">
+            <span className="text-sm font-bold text-white">{(comment.author?.username || 'U')[0].toUpperCase()}</span>
           </div>
         )}
         <div className="flex-1 min-w-0">
