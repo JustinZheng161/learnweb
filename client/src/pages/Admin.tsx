@@ -20,11 +20,12 @@ import {
   AlertTriangle,
   KeyRound,
   User as UserIcon,
+  Activity,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
-type TabType = 'dashboard' | 'users' | 'notes' | 'comments' | 'forum';
+type TabType = 'dashboard' | 'users' | 'notes' | 'comments' | 'forum' | 'logs';
 
 export default function Admin() {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
@@ -45,6 +46,11 @@ export default function Admin() {
   const [resetTarget, setResetTarget] = useState<{ id: string; username: string } | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  const [logs, setLogs] = useState<any[]>([]);
+  const [logStats, setLogStats] = useState<any>(null);
+  const [logFilters, setLogFilters] = useState({ ip: '', method: '', path: '' });
+  const [logPage, setLogPage] = useState(1);
+  const [logPagination, setLogPagination] = useState({ page: 1, limit: 50, total: 0, pages: 0 });
   const limit = 10;
 
   useEffect(() => {
@@ -61,10 +67,17 @@ export default function Admin() {
   }, [searchQuery]);
 
   useEffect(() => {
-    if (activeTab !== 'dashboard') {
+    if (activeTab !== 'dashboard' && activeTab !== 'logs') {
       fetchTabData();
     }
   }, [activeTab, page, debouncedQuery]);
+
+  useEffect(() => {
+    if (activeTab === 'logs') {
+      fetchLogs();
+      fetchLogStats();
+    }
+  }, [activeTab]);
 
   const fetchDashboard = async () => {
     try {
@@ -179,6 +192,26 @@ export default function Admin() {
     }
   };
 
+  const fetchLogs = async (page = 1) => {
+    try {
+      const data = await admin.getLogs({ page, limit: 50, ...logFilters });
+      setLogs(data.logs || []);
+      setLogPagination(data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
+      setLogPage(page);
+    } catch (error) {
+      console.error('Failed to fetch logs:', error);
+    }
+  };
+
+  const fetchLogStats = async () => {
+    try {
+      const data = await admin.getLogStats();
+      setLogStats(data);
+    } catch (error) {
+      console.error('Failed to fetch log stats:', error);
+    }
+  };
+
   const totalPages = Math.ceil(total / limit);
 
   const tabs = [
@@ -187,6 +220,7 @@ export default function Admin() {
     { key: 'notes', label: '笔记管理', icon: FileText },
     { key: 'comments', label: '评论管理', icon: MessageSquare },
     { key: 'forum', label: '论坛管理', icon: MessageSquare },
+    { key: 'logs', label: '访问日志', icon: Activity },
   ];
 
   return (
@@ -297,7 +331,7 @@ export default function Admin() {
       )}
 
       {/* Search bar */}
-      {activeTab !== 'dashboard' && activeTab !== 'comments' && (
+      {activeTab !== 'dashboard' && activeTab !== 'comments' && activeTab !== 'logs' && (
         <div className="mb-4">
           <div className="relative max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -539,8 +573,154 @@ export default function Admin() {
         </div>
       )}
 
+      {/* Logs tab */}
+      {!loading && activeTab === 'logs' && (
+        <div className="space-y-4">
+          {/* Log Stats */}
+          {logStats && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-xs text-gray-500">总请求数</p>
+                <p className="text-xl font-bold text-gray-900">{logStats.totalRequests}</p>
+              </div>
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-xs text-gray-500">独立IP</p>
+                <p className="text-xl font-bold text-blue-600">{logStats.uniqueIPs}</p>
+              </div>
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-xs text-gray-500">登录用户</p>
+                <p className="text-xl font-bold text-green-600">{logStats.uniqueUsers}</p>
+              </div>
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <p className="text-xs text-gray-500">匿名请求</p>
+                <p className="text-xl font-bold text-orange-600">{logStats.anonymousRequests}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Top IPs */}
+          {logStats?.topIPs?.length > 0 && (
+            <div className="bg-white border border-gray-200 rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">访问最多的IP</h3>
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+                {logStats.topIPs.map((item: any, i: number) => (
+                  <div key={i} className="flex items-center justify-between px-3 py-1.5 bg-gray-50 rounded-lg text-xs">
+                    <span className="text-gray-600 font-mono">{item.ip}</span>
+                    <span className="text-gray-400 ml-2">{item.count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Filters */}
+          <div className="bg-white border border-gray-200 rounded-xl p-4">
+            <div className="flex flex-wrap gap-3 items-end">
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">IP地址</label>
+                <input
+                  className="input-field text-sm w-40"
+                  placeholder="筛选IP..."
+                  value={logFilters.ip}
+                  onChange={(e) => setLogFilters({ ...logFilters, ip: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">请求方法</label>
+                <select
+                  className="input-field text-sm w-28"
+                  value={logFilters.method}
+                  onChange={(e) => setLogFilters({ ...logFilters, method: e.target.value })}
+                >
+                  <option value="">全部</option>
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">路径</label>
+                <input
+                  className="input-field text-sm w-48"
+                  placeholder="筛选路径..."
+                  value={logFilters.path}
+                  onChange={(e) => setLogFilters({ ...logFilters, path: e.target.value })}
+                />
+              </div>
+              <button onClick={() => fetchLogs(1)} className="btn-primary text-sm">查询</button>
+              <button onClick={() => { setLogFilters({ ip: '', method: '', path: '' }); setTimeout(() => fetchLogs(1), 100); }} className="btn-secondary text-sm">重置</button>
+            </div>
+          </div>
+
+          {/* Log Table */}
+          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">时间</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">IP</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">方法</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">路径</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">用户</th>
+                    <th className="text-left py-3 px-4 text-xs font-medium text-gray-500">状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logs.map((log) => (
+                    <tr key={log.id} className="border-b border-gray-100 hover:bg-gray-50 text-sm">
+                      <td className="py-2.5 px-4 text-xs text-gray-500 whitespace-nowrap">
+                        {format(new Date(log.created_at), 'MM-dd HH:mm:ss')}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-gray-600 font-mono">{log.ip}</td>
+                      <td className="py-2.5 px-4">
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                          log.method === 'GET' ? 'bg-blue-50 text-blue-600' :
+                          log.method === 'POST' ? 'bg-green-50 text-green-600' :
+                          log.method === 'PUT' ? 'bg-yellow-50 text-yellow-600' :
+                          'bg-red-50 text-red-600'
+                        }`}>{log.method}</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-gray-600 font-mono max-w-xs truncate">{log.path}</td>
+                      <td className="py-2.5 px-4 text-xs">
+                        {log.username ? (
+                          <span className="text-green-600">{log.username}</span>
+                        ) : (
+                          <span className="text-gray-400">匿名</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <span className={`px-2 py-0.5 rounded text-xs ${
+                          log.status < 300 ? 'bg-green-50 text-green-600' :
+                          log.status < 400 ? 'bg-blue-50 text-blue-600' :
+                          log.status < 500 ? 'bg-yellow-50 text-yellow-600' :
+                          'bg-red-50 text-red-600'
+                        }`}>{log.status}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {logs.length === 0 && (
+              <div className="text-center py-8 text-gray-400">暂无日志数据</div>
+            )}
+          </div>
+
+          {/* Pagination */}
+          {logPagination.pages > 1 && (
+            <div className="flex items-center justify-center gap-2">
+              <button onClick={() => fetchLogs(logPage - 1)} disabled={logPage <= 1} className="btn-secondary text-sm disabled:opacity-50">上一页</button>
+              <span className="text-sm text-gray-500">{logPage} / {logPagination.pages}</span>
+              <button onClick={() => fetchLogs(logPage + 1)} disabled={logPage >= logPagination.pages} className="btn-secondary text-sm disabled:opacity-50">下一页</button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Empty state */}
-      {!loading && activeTab !== 'dashboard' && total === 0 && (
+      {!loading && activeTab !== 'dashboard' && activeTab !== 'logs' && total === 0 && (
         <div className="text-center py-12">
           <p className="text-gray-400 text-sm">暂无数据</p>
         </div>

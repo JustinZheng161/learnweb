@@ -209,9 +209,8 @@ router.get('/:id/forum-posts', (req: Request, res: Response): void => {
     const total = countResult.total;
 
     const posts = db.prepare(`
-      SELECT fp.*, fc.name as category_name
+      SELECT fp.*
       FROM forum_posts fp
-      LEFT JOIN forum_categories fc ON fp.category_id = fc.id
       WHERE fp.user_id = ?
       ORDER BY fp.created_at DESC
       LIMIT ? OFFSET ?
@@ -221,6 +220,39 @@ router.get('/:id/forum-posts', (req: Request, res: Response): void => {
       success: true,
       data: {
         posts,
+        pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+// Get user's voice notes
+router.get('/:id/voice-notes', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { page = '1', limit = '20' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = Math.min(50, parseInt(limit as string) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    const countResult = db.prepare('SELECT COUNT(*) as total FROM voice_notes WHERE user_id = ?').get(id) as any;
+    const total = countResult.total;
+
+    const voiceNotes = db.prepare(`
+      SELECT vn.*, n.title as note_title
+      FROM voice_notes vn
+      LEFT JOIN notes n ON vn.note_id = n.id
+      WHERE vn.user_id = ?
+      ORDER BY vn.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(id, limitNum, offset);
+
+    res.json({
+      success: true,
+      data: {
+        voice_notes: voiceNotes,
         pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
       }
     });

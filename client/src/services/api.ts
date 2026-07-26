@@ -278,6 +278,16 @@ export const users = {
     }
     return request<any>(`/users/${userId}/forum-posts?${query.toString()}`);
   },
+
+  getUserVoiceNotes: async (userId: string, params?: { page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) query.append(key, String(value));
+      });
+    }
+    return request<any>(`/users/${userId}/voice-notes?${query.toString()}`);
+  },
 };
 
 // Admin API
@@ -365,6 +375,18 @@ export const admin = {
       method: 'PUT',
       body: JSON.stringify({ newPassword }),
     }),
+
+  getLogs: async (params?: { page?: number; limit?: number; ip?: string; user_id?: string; method?: string; path?: string }) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') query.append(key, String(value));
+      });
+    }
+    return request<any>(`/admin/logs?${query.toString()}`);
+  },
+
+  getLogStats: () => request<any>('/admin/logs/stats'),
 };
 
 // Upload API

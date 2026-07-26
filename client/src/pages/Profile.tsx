@@ -38,6 +38,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [userComments, setUserComments] = useState<any[]>([]);
   const [userForumPosts, setUserForumPosts] = useState<any[]>([]);
+  const [userVoiceNotes, setUserVoiceNotes] = useState<any[]>([]);
 
   const isOwnProfile = !userId || (currentUser && currentUser.id === userId);
   const targetUserId = userId || currentUser?.id;
@@ -58,6 +59,11 @@ export default function Profile() {
     if (activeTab === 'forum' && userForumPosts.length === 0) {
       users.getUserForumPosts(targetUserId, { limit: 20 }).then(data => {
         setUserForumPosts(data?.posts || []);
+      }).catch(() => {});
+    }
+    if (activeTab === 'voice' && userVoiceNotes.length === 0) {
+      users.getUserVoiceNotes(targetUserId, { limit: 20 }).then(data => {
+        setUserVoiceNotes(data?.voice_notes || []);
       }).catch(() => {});
     }
   }, [activeTab, targetUserId]);
@@ -413,7 +419,7 @@ export default function Profile() {
                     <Link key={post.id} to={`/forum/${post.id}`} className="block p-4 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
                       <h4 className="font-medium text-gray-900 hover:text-primary-600 truncate">{post.title}</h4>
                       <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
-                        {post.category_name && <span className="px-2 py-0.5 bg-gray-100 rounded-full">{post.category_name}</span>}
+                        {post.category && <span className="px-2 py-0.5 bg-gray-100 rounded-full">{post.category}</span>}
                         <span>{format(new Date(post.created_at), 'yyyy-MM-dd', { locale: zhCN })}</span>
                       </div>
                     </Link>
@@ -424,9 +430,37 @@ export default function Profile() {
           )}
 
           {activeTab === 'voice' && (
-            <div className="text-center py-12">
-              <Mic className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">语音笔记功能即将上线</p>
+            <div>
+              {userVoiceNotes.length === 0 ? (
+                <div className="text-center py-12">
+                  <Mic className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">暂无语音笔记</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {userVoiceNotes.map((vn: any) => (
+                    <div key={vn.id} className="p-4 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate">{vn.title || '未命名语音'}</p>
+                          {vn.note_title && (
+                            <p className="text-xs text-gray-400 mt-0.5">关联笔记: {vn.note_title}</p>
+                          )}
+                          <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                            <span>时长: {Math.floor((vn.duration || 0) / 60)}:{String(Math.floor((vn.duration || 0) % 60)).padStart(2, '0')}</span>
+                            <span>{format(new Date(vn.created_at), 'yyyy-MM-dd', { locale: zhCN })}</span>
+                          </div>
+                        </div>
+                        {vn.audio_url && (
+                          <audio controls className="h-8 ml-3" preload="none">
+                            <source src={vn.audio_url} />
+                          </audio>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
