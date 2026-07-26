@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { comments } from '../services/api';
+import { comments, upload } from '../services/api';
 import { Comment } from '../types';
-import { Heart, MessageCircle, Send, User, Trash2 } from 'lucide-react';
+import { Heart, MessageCircle, Send, User, Trash2, Image, X, Loader2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
@@ -18,6 +18,22 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
   const [loading, setLoading] = useState(true);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [attachedImage, setAttachedImage] = useState('');
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const result = await upload.uploadImage(file);
+      setAttachedImage(result.url);
+    } catch (err) {
+      alert('图片上传失败');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   useEffect(() => {
     fetchComments();
@@ -37,15 +53,16 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim()) return;
+    if (!newComment.trim() && !attachedImage) return;
 
     try {
       const comment = await comments.createComment({
         note_id: noteId,
-        content: newComment.trim(),
+        content: newComment.trim() + (attachedImage ? `\n\n![图片](${attachedImage})` : ''),
       });
       setCommentList(prev => [comment, ...prev]);
       setNewComment('');
+      setAttachedImage('');
     } catch (error) {
       console.error('Failed to create comment:', error);
     }
@@ -149,6 +166,16 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
             </span>
           </div>
           <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{comment.content}</p>
+          {comment.content.includes('![') && (
+            <div className="mt-2">
+              {comment.content.match(/!\[.*?\]\((.*?)\)/g)?.map((img, i) => {
+                const url = img.match(/\((.*?)\)/)?.[1];
+                return url ? (
+                  <img key={i} src={url} alt="评论图片" className="max-w-xs rounded-lg border border-gray-200 mt-1 cursor-pointer hover:opacity-90" onClick={() => window.open(url, '_blank')} />
+                ) : null;
+              })}
+            </div>
+          )}
           <div className="mt-2 flex items-center space-x-4">
             <button
               onClick={() => handleLike(comment.id)}
@@ -259,10 +286,31 @@ export default function CommentSection({ noteId }: CommentSectionProps) {
                 className="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 rows={3}
               />
-              <div className="mt-2 flex justify-end">
+              {attachedImage && (
+                <div className="relative inline-block mt-2">
+                  <img src={attachedImage} alt="附件" className="max-h-32 rounded-lg border border-gray-200" />
+                  <button
+                    type="button"
+                    onClick={() => setAttachedImage('')}
+                    className="absolute -top-2 -right-2 p-0.5 bg-red-500 text-white rounded-full"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+              <div className="mt-2 flex items-center justify-between">
+                <label className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-500 hover:text-primary-500 cursor-pointer transition-colors">
+                  {uploadingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Image className="h-4 w-4" />
+                  )}
+                  <span>图片</span>
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                </label>
                 <button
                   type="submit"
-                  disabled={!newComment.trim()}
+                  disabled={!newComment.trim() && !attachedImage}
                   className="px-4 py-2 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
                 >
                   <Send className="h-4 w-4" />

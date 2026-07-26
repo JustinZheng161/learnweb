@@ -19,6 +19,7 @@ import {
   Loader2,
   AlertTriangle,
   KeyRound,
+  User as UserIcon,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -27,7 +28,7 @@ type TabType = 'dashboard' | 'users' | 'notes' | 'comments' | 'forum';
 
 export default function Admin() {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
-  const [dashboard, setDashboard] = useState({ users: 0, notes: 0, comments: 0, posts: 0 });
+  const [dashboard, setDashboard] = useState({ total_users: 0, total_notes: 0, total_comments: 0, total_posts: 0, new_users_today: 0, new_notes_today: 0 });
   const [users, setUsers] = useState<User[]>([]);
   const [notesList, setNotesList] = useState<Note[]>([]);
   const [commentsList, setCommentsList] = useState<Comment[]>([]);
@@ -38,6 +39,8 @@ export default function Admin() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const debounceRef = useRef<NodeJS.Timeout>();
+  const [recentNotes, setRecentNotes] = useState<Note[]>([]);
+  const [recentUsers, setRecentUsers] = useState<User[]>([]);
   const [confirmAction, setConfirmAction] = useState<{ type: string; id: string; label: string } | null>(null);
   const [resetTarget, setResetTarget] = useState<{ id: string; username: string } | null>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -65,8 +68,14 @@ export default function Admin() {
 
   const fetchDashboard = async () => {
     try {
-      const data = await admin.getDashboard();
-      setDashboard(data);
+      const [dashData, recentNotesData, recentUsersData] = await Promise.all([
+        admin.getDashboard(),
+        admin.getNotes({ page: 1, limit: 5 }),
+        admin.getUsers({ page: 1, limit: 5 }),
+      ]);
+      setDashboard(dashData);
+      setRecentNotes(recentNotesData.data || []);
+      setRecentUsers(recentUsersData.data || []);
     } catch (error) {
       console.error('Failed to fetch dashboard:', error);
     } finally {
@@ -211,26 +220,80 @@ export default function Admin() {
 
       {/* Dashboard */}
       {activeTab === 'dashboard' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: '用户总数', value: dashboard.users, icon: Users, color: 'text-primary-600 bg-primary-50' },
-            { label: '笔记总数', value: dashboard.notes, icon: FileText, color: 'text-green-600 bg-green-50' },
-            { label: '评论总数', value: dashboard.comments, icon: MessageSquare, color: 'text-purple-600 bg-purple-50' },
-            { label: '帖子总数', value: dashboard.posts, icon: TrendingUp, color: 'text-orange-600 bg-orange-50' },
-          ].map((stat) => (
-            <div key={stat.label} className="bg-white border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-500">{stat.label}</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                </div>
-                <div className={`p-2 rounded-lg ${stat.color}`}>
-                  <stat.icon className="h-5 w-5" />
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: '用户总数', value: dashboard.total_users, sub: `今日新增 ${dashboard.new_users_today}`, icon: Users, color: 'text-primary-600 bg-primary-50' },
+              { label: '笔记总数', value: dashboard.total_notes, sub: `今日新增 ${dashboard.new_notes_today}`, icon: FileText, color: 'text-green-600 bg-green-50' },
+              { label: '评论总数', value: dashboard.total_comments, sub: '', icon: MessageSquare, color: 'text-purple-600 bg-purple-50' },
+              { label: '帖子总数', value: dashboard.total_posts, sub: '', icon: TrendingUp, color: 'text-orange-600 bg-orange-50' },
+            ].map((stat) => (
+              <div key={stat.label} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-gray-500">{stat.label}</p>
+                    <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                    {stat.sub && <p className="text-xs text-gray-400 mt-0.5">{stat.sub}</p>}
+                  </div>
+                  <div className={`p-3 rounded-xl ${stat.color}`}>
+                    <stat.icon className="h-6 w-6" />
+                  </div>
                 </div>
               </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            {/* Recent Notes */}
+            <div className="bg-white border border-gray-200 rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <FileText className="h-4 w-4 text-green-500" />
+                最新笔记
+              </h3>
+              <div className="space-y-3">
+                {recentNotes.map((note) => (
+                  <Link key={note.id} to={`/notes/${note.id}`} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0 hover:bg-gray-50 -mx-2 px-2 rounded">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-800 truncate">{note.title}</p>
+                      <p className="text-xs text-gray-400">{note.author?.username || '匿名'}</p>
+                    </div>
+                    <span className="text-xs text-gray-400 ml-3 flex-shrink-0">{format(new Date(note.created_at), 'MM-dd')}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
+
+            {/* Recent Users */}
+            <div className="bg-white border border-gray-200 rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <Users className="h-4 w-4 text-blue-500" />
+                最新用户
+              </h3>
+              <div className="space-y-3">
+                {recentUsers.map((u) => (
+                  <div key={u.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+                    <div className="flex items-center gap-2">
+                      {u.avatar ? (
+                        <img src={u.avatar} alt="" className="h-7 w-7 rounded-full object-cover" />
+                      ) : (
+                        <div className="h-7 w-7 rounded-full bg-gray-200 flex items-center justify-center">
+                          <UserIcon className="h-3.5 w-3.5 text-gray-500" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">{u.username}</p>
+                        <p className="text-xs text-gray-400">{u.email}</p>
+                      </div>
+                    </div>
+                    <span className={`px-2 py-0.5 text-xs rounded-full ${u.role === 'admin' ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600'}`}>
+                      {u.role === 'admin' ? '管理员' : '用户'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Search bar */}

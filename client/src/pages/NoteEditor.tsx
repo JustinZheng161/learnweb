@@ -52,6 +52,7 @@ export default function NoteEditor() {
   const [error, setError] = useState('');
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadingInline, setUploadingInline] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -116,6 +117,21 @@ export default function NoteEditor() {
       alert(err.message || '上传文件失败');
     } finally {
       setUploadingFile(false);
+    }
+  };
+
+  const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingInline(true);
+    try {
+      const result = await upload.uploadImage(file);
+      const imageMarkdown = `\n![${file.name}](${result.url})\n`;
+      setContent(prev => prev + imageMarkdown);
+    } catch (err: any) {
+      alert(err.message || '图片上传失败');
+    } finally {
+      setUploadingInline(false);
     }
   };
 
@@ -287,13 +303,27 @@ export default function NoteEditor() {
 
         {/* Content editor */}
         {fileType === 'markdown' ? (
-          <div data-color-mode="light">
-            <MDEditor
-              value={content}
-              onChange={(val) => setContent(val || '')}
-              height={500}
-              preview="live"
-            />
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <label className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg cursor-pointer transition-colors">
+                {uploadingInline ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-primary-500" />
+                ) : (
+                  <Image className="h-4 w-4" />
+                )}
+                <span>插入图片</span>
+                <input type="file" accept="image/*" onChange={handleInlineImageUpload} className="hidden" />
+              </label>
+              <span className="text-xs text-gray-400">图片将插入到编辑器光标位置</span>
+            </div>
+            <div data-color-mode="light">
+              <MDEditor
+                value={content}
+                onChange={(val) => setContent(val || '')}
+                height={500}
+                preview="live"
+              />
+            </div>
           </div>
         ) : (
           <div>

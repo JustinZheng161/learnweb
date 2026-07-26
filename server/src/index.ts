@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -18,6 +18,28 @@ import usersRoutes from './routes/users';
 import adminRoutes from './routes/admin';
 import uploadRoutes from './routes/upload';
 import voiceRoutes from './routes/voice';
+
+// Simple in-memory rate limiter
+const loginAttempts = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
+const MAX_ATTEMPTS = 10;
+
+const rateLimiter = (req: Request, res: Response, next: NextFunction): void => {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const record = loginAttempts.get(ip);
+
+  if (record && now < record.resetTime) {
+    if (record.count >= MAX_ATTEMPTS) {
+      res.status(429).json({ success: false, error: '请求过于频繁，请稍后再试' });
+      return;
+    }
+    record.count++;
+  } else {
+    loginAttempts.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+  }
+  next();
+};
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -60,14 +82,26 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
+// Security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // Remove server info
+  res.removeHeader('X-Powered-By');
+  next();
+});
+
 app.use(morgan('dev'));
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.use('/uploads', express.static(uploadsDir));
 
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', rateLimiter, authRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api/comments', commentsRoutes);
 app.use('/api/forum', forumRoutes);
@@ -86,6 +120,16 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 });
 
 initDatabase();
+
+// Clean up expired rate limit records every 5 minutes
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, record] of loginAttempts.entries()) {
+    if (now >= record.resetTime) {
+      loginAttempts.delete(ip);
+    }
+  }
+}, 5 * 60 * 1000);
 
 app.listen(PORT, () => {
   console.log(`服务器已启动，监听端口 ${PORT}`);
