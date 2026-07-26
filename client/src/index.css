@@ -1,0 +1,142 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply font-sans text-gray-900 bg-gray-100 antialiased;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+
+  /* 保留键盘焦点样式，仅对鼠标点击移除outline */
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
+  *:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition-colors duration-150 text-sm;
+  }
+
+  .btn-secondary {
+    @apply bg-white hover:bg-gray-50 text-gray-700 font-medium py-2 px-4 rounded-md border border-gray-300 transition-colors duration-150 text-sm;
+  }
+
+  .card {
+    @apply bg-white rounded-lg border border-gray-200 transition-colors duration-150;
+  }
+
+  .input-field {
+    @apply w-full px-3 py-2 border border-gray-300 rounded-md text-sm transition-colors duration-150 focus:ring-1 focus:ring-blue-500 focus:border-blue-500;
+  }
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Markdown 内容样式 */
+.prose {
+  @apply text-gray-800 leading-relaxed;
+}
+
+.prose h1 {
+  @apply text-2xl font-bold mt-6 mb-3 text-gray-900;
+}
+
+.prose h2 {
+  @apply text-xl font-bold mt-5 mb-2 text-gray-900;
+}
+
+.prose h3 {
+  @apply text-lg font-semibold mt-4 mb-2 text-gray-900;
+}
+
+.prose h4 {
+  @apply text-base font-semibold mt-3 mb-1 text-gray-800;
+}
+
+.prose p {
+  @apply mb-3;
+}
+
+.prose a {
+  @apply text-blue-600 hover:text-blue-700 underline;
+}
+
+.prose ul {
+  @apply list-disc list-inside mb-3 space-y-1;
+}
+
+.prose ol {
+  @apply list-decimal list-inside mb-3 space-y-1;
+}
+
+.prose li {
+  @apply text-gray-700;
+}
+
+.prose blockquote {
+  @apply border-l-2 border-gray-300 pl-3 py-1 my-3 bg-gray-50 text-gray-600;
+}
+
+.prose code {
+  @apply bg-gray-100 text-gray-800 px-1 py-0.5 rounded text-sm font-mono;
+}
+
+.prose pre {
+  @apply bg-gray-900 text-gray-100 rounded-lg p-4 my-3 overflow-x-auto;
+}
+
+.prose pre code {
+  @apply bg-transparent text-gray-100 p-0;
+}
+
+.prose img {
+  @apply rounded max-w-full my-3;
+}
+
+.prose table {
+  @apply w-full border-collapse my-3;
+}
+
+.prose th {
+  @apply bg-gray-50 border border-gray-200 px-3 py-2 text-left font-semibold text-sm;
+}
+
+.prose td {
+  @apply border border-gray-200 px-3 py-2 text-sm;
+}
+
+.prose hr {
+  @apply my-6 border-gray-200;
+}
+
+/* KaTeX */
+.katex-display {
+  @apply my-3 overflow-x-auto;
+}
+
+.katex {
+  @apply text-base;
+}

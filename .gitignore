@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+client/dist/
+server/dist/
+
+# Environment files
+server/.env
+.env
+.env.local
+.env.production
+
+# Database files
+server/data/
+
+# Deploy scripts (contain server passwords)
+deploy*.js
+deploy*.sh
+remote-build.sh
+fix-*.js
+fix-*.sh
+nginx-*.js
+nginx-*.sh
+reload-nginx.js
+check-*.js
+check-*.sh
+api-test.js
+verify-*.js
+
+# Package archives
+*.tar.gz
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Debug
+debug-*.md
+.dbg/

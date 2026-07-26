@@ -1,0 +1,166 @@
+import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { db } from '../database';
+import { authenticate } from '../middleware/auth';
+
+const router = Router();
+
+router.get('/:id', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+
+    const user = db.prepare('SELECT id, username, avatar, bio, role, created_at FROM users WHERE id = ?').get(id) as any;
+    if (!user) {
+      res.status(404).json({ success: false, error: '用户不存在' });
+      return;
+    }
+
+    const noteCount = db.prepare('SELECT COUNT(*) as count FROM notes WHERE user_id = ? AND is_public = 1').get(id) as any;
+    const commentCount = db.prepare('SELECT COUNT(*) as count FROM comments WHERE user_id = ?').get(id) as any;
+    const forumPostCount = db.prepare('SELECT COUNT(*) as count FROM forum_posts WHERE user_id = ?').get(id) as any;
+
+    res.json({
+      success: true,
+      data: {
+        ...user,
+        stats: {
+          note_count: noteCount.count,
+          comment_count: commentCount.count,
+          forum_post_count: forumPostCount.count
+        }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+router.put('/profile', authenticate, (req: Request, res: Response): void => {
+  try {
+    const { username, bio, avatar } = req.body;
+
+    if (username) {
+      const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username, req.user!.id);
+      if (existing) {
+        res.status(400).json({ success: false, error: '用户名已被占用' });
+        return;
+      }
+    }
+
+    db.prepare(`
+      UPDATE users SET
+        username = COALESCE(?, username),
+        bio = COALESCE(?, bio),
+        avatar = COALESCE(?, avatar),
+        updated_at = datetime('now')
+      WHERE id = ?
+    `).run(
+      username ?? null,
+      bio ?? null,
+      avatar ?? null,
+      req.user!.id
+    );
+
+    const user = db.prepare('SELECT id, username, email, avatar, bio, role, created_at, updated_at FROM users WHERE id = ?').get(req.user!.id);
+
+    res.json({ success: true, data: user });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+router.put('/password', authenticate, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { old_password, new_password } = req.body;
+
+    if (!old_password || !new_password) {
+      res.status(400).json({ success: false, error: '旧密码和新密码为必填项' });
+      return;
+    }
+
+    if (new_password.length < 6) {
+      res.status(400).json({ success: false, error: '新密码长度至少为6位' });
+      return;
+    }
+
+    const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as any;
+    const isValid = await bcrypt.compare(old_password, user.password_hash);
+    if (!isValid) {
+      res.status(400).json({ success: false, error: '旧密码错误' });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(new_password, 10);
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = datetime(\'now\') WHERE id = ?').run(newHash, req.user!.id);
+
+    res.json({ success: true, data: { message: '密码修改成功' } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+router.get('/:id/notes', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+    const { page = '1', limit = '10' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = parseInt(limit as string) || 10;
+    const offset = (pageNum - 1) * limitNum;
+
+    const countResult = db.prepare('SELECT COUNT(*) as total FROM notes WHERE user_id = ? AND is_public = 1').get(id) as any;
+    const total = countResult.total;
+
+    const notes = db.prepare(`
+      SELECT n.*, u.username, u.avatar
+      FROM notes n
+      LEFT JOIN users u ON n.user_id = u.id
+      WHERE n.user_id = ? AND n.is_public = 1
+      ORDER BY n.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(id, limitNum, offset);
+
+    res.json({
+      success: true,
+      data: {
+        notes,
+        pagination: {
+          page: pageNum,
+          limit: limitNum,
+          total,
+          pages: Math.ceil(total / limitNum)
+        }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+router.get('/:id/stats', (req: Request, res: Response): void => {
+  try {
+    const { id } = req.params;
+
+    const user = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+    if (!user) {
+      res.status(404).json({ success: false, error: '用户不存在' });
+      return;
+    }
+
+    const noteCount = db.prepare('SELECT COUNT(*) as count FROM notes WHERE user_id = ?').get(id) as any;
+    const commentCount = db.prepare('SELECT COUNT(*) as count FROM comments WHERE user_id = ?').get(id) as any;
+    const forumPostCount = db.prepare('SELECT COUNT(*) as count FROM forum_posts WHERE user_id = ?').get(id) as any;
+
+    res.json({
+      success: true,
+      data: {
+        note_count: noteCount.count,
+        comment_count: commentCount.count,
+        forum_post_count: forumPostCount.count
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+export default router;
