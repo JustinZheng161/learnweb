@@ -386,4 +386,48 @@ router.put('/:id/lock', authenticate, (req: Request, res: Response): void => {
   }
 });
 
+router.post('/:id/translate', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { target_lang = 'en' } = req.body;
+
+    const post = db.prepare('SELECT content FROM forum_posts WHERE id = ?').get(id) as any;
+    if (!post) {
+      res.status(404).json({ success: false, error: '帖子不存在' });
+      return;
+    }
+
+    const text = post.content.substring(0, 1000);
+
+    const langPair = target_lang === 'en' ? 'zh|en' : 'en|zh';
+    const encodedText = encodeURIComponent(text);
+    const url = `https://api.mymemory.translated.net/get?q=${encodedText}&langpair=${langPair}`;
+
+    const https = require('https');
+    const fetchTranslation = () => new Promise((resolve, reject) => {
+      https.get(url, (response: any) => {
+        let data = '';
+        response.on('data', (chunk: any) => { data += chunk; });
+        response.on('end', () => {
+          try {
+            const result = JSON.parse(data);
+            resolve(result.responseData?.translatedText || text);
+          } catch {
+            resolve(text);
+          }
+        });
+      }).on('error', () => resolve(text));
+    });
+
+    const translated = await fetchTranslation();
+
+    res.json({
+      success: true,
+      data: { translated }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '翻译失败' });
+  }
+});
+
 export default router;

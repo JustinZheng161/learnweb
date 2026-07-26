@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
 import { db } from '../database';
 import { authenticate } from '../middleware/auth';
 
@@ -255,6 +256,97 @@ router.get('/:id/voice-notes', (req: Request, res: Response): void => {
         voice_notes: voiceNotes,
         pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
       }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+// Toggle favorite (add/remove)
+router.post('/:id/favorites', authenticate, (req: Request, res: Response): void => {
+  try {
+    const { item_id, item_type = 'note' } = req.body;
+    const userId = req.params.id;
+    const authUser = (req as any).user;
+
+    if (authUser.userId !== userId && authUser.id !== userId) {
+      res.status(403).json({ success: false, error: '无权操作' });
+      return;
+    }
+
+    const existing = db.prepare('SELECT id FROM favorites WHERE user_id = ? AND item_id = ? AND item_type = ?').get(userId, item_id, item_type);
+
+    if (existing) {
+      db.prepare('DELETE FROM favorites WHERE user_id = ? AND item_id = ? AND item_type = ?').run(userId, item_id, item_type);
+      res.json({ success: true, data: { favorited: false } });
+    } else {
+      const id = uuidv4();
+      db.prepare('INSERT INTO favorites (id, user_id, item_id, item_type) VALUES (?, ?, ?, ?)').run(id, userId, item_id, item_type);
+      res.json({ success: true, data: { favorited: true } });
+    }
+  } catch (error) {
+    console.error('Toggle favorite error:', error);
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+// Get user's favorites
+router.get('/:id/favorites', authenticate, (req: Request, res: Response): void => {
+  try {
+    const userId = req.params.id;
+    const { type = 'note', page = '1', limit = '20' } = req.query;
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = Math.min(50, parseInt(limit as string) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    const countResult = db.prepare('SELECT COUNT(*) as total FROM favorites WHERE user_id = ? AND item_type = ?').get(userId, type) as any;
+    const total = countResult.total;
+
+    let items: any[];
+    if (type === 'note') {
+      items = db.prepare(`
+        SELECT f.id as favorite_id, f.created_at as favorited_at, n.*
+        FROM favorites f
+        JOIN notes n ON f.item_id = n.id
+        WHERE f.user_id = ? AND f.item_type = 'note'
+        ORDER BY f.created_at DESC
+        LIMIT ? OFFSET ?
+      `).all(userId, limitNum, offset);
+    } else {
+      items = db.prepare(`
+        SELECT f.id as favorite_id, f.created_at as favorited_at, fp.*
+        FROM favorites f
+        JOIN forum_posts fp ON f.item_id = fp.id
+        WHERE f.user_id = ? AND f.item_type = 'forum'
+        ORDER BY f.created_at DESC
+        LIMIT ? OFFSET ?
+      `).all(userId, limitNum, offset);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        items,
+        pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
+      }
+    });
+  } catch (error) {
+    console.error('Get favorites error:', error);
+    res.status(500).json({ success: false, error: '服务器内部错误' });
+  }
+});
+
+// Check if item is favorited
+router.get('/:id/favorites/check', authenticate, (req: Request, res: Response): void => {
+  try {
+    const userId = req.params.id;
+    const { item_id, item_type = 'note' } = req.query;
+
+    const existing = db.prepare('SELECT id FROM favorites WHERE user_id = ? AND item_id = ? AND item_type = ?').get(userId, item_id, item_type);
+
+    res.json({
+      success: true,
+      data: { favorited: !!existing }
     });
   } catch (error) {
     res.status(500).json({ success: false, error: '服务器内部错误' });

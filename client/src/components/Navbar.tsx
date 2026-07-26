@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 import {
   BookOpen,
   Search,
@@ -12,10 +13,12 @@ import {
   X,
   PenSquare,
   Shield,
+  Globe,
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { locale, setLocale, t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
@@ -37,9 +40,9 @@ export default function Navbar() {
   };
 
   const navLinks = [
-    { to: '/', label: '首页' },
-    { to: '/search', label: '笔记' },
-    { to: '/forum', label: '论坛' },
+    { to: '/', label: t('nav.home') },
+    { to: '/search', label: t('nav.search') },
+    { to: '/forum', label: t('nav.forum') },
   ];
 
   const isActive = (path: string) => {
@@ -91,6 +94,14 @@ export default function Navbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
+              className="flex items-center gap-1 px-2 py-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg text-sm transition-colors"
+              title={locale === 'zh' ? 'Switch to English' : '切换到中文'}
+            >
+              <Globe className="h-4 w-4" />
+              <span className="text-xs">{locale === 'zh' ? 'EN' : '中'}</span>
+            </button>
             {isAuthenticated ? (
               <>
                 <Link
@@ -98,7 +109,7 @@ export default function Navbar() {
                   className="hidden sm:flex items-center gap-1 px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded transition-colors"
                 >
                   <PenSquare className="h-4 w-4" />
-                  <span>写笔记</span>
+                  <span>{t('nav.newNote')}</span>
                 </Link>
 
                 <Link
@@ -167,13 +178,13 @@ export default function Navbar() {
                   to="/login"
                   className="px-3 py-1.5 text-sm text-gray-700 hover:text-gray-900 font-medium"
                 >
-                  登录
+                  {t('nav.login')}
                 </Link>
                 <Link
                   to="/register"
                   className="px-3 py-1.5 text-sm bg-primary-600 hover:bg-primary-700 text-white font-medium rounded transition-colors"
                 >
-                  注册
+                  {t('nav.register')}
                 </Link>
               </div>
             )}
@@ -213,7 +224,7 @@ export default function Navbar() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 text-sm text-primary-600 font-medium"
               >
-                写笔记
+                <span>{t('nav.newNote')}</span>
               </Link>
             )}
           </div>

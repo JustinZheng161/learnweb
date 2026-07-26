@@ -20,6 +20,7 @@ import {
   Loader2,
   Trash2,
   Share2,
+  Languages,
 } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -41,6 +42,8 @@ export default function ForumPost() {
   const [newCategory, setNewCategory] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [translatedContent, setTranslatedContent] = useState('');
+  const [translating, setTranslating] = useState(false);
 
   const isNewPost = !id;
 
@@ -169,6 +172,34 @@ export default function ForumPost() {
       navigate('/forum');
     } catch (err: any) {
       alert(err.message || '删除失败');
+    }
+  };
+
+  const handleTranslate = async () => {
+    if (!post) return;
+    if (translatedContent) {
+      setTranslatedContent('');
+      return;
+    }
+    setTranslating(true);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`/api/forum/${post.id}/translate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ target_lang: 'en' }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setTranslatedContent(data.data.translated);
+      }
+    } catch {
+      alert('翻译失败');
+    } finally {
+      setTranslating(false);
     }
   };
 
@@ -422,8 +453,30 @@ export default function ForumPost() {
             </ReactMarkdown>
           </div>
 
+          {translatedContent && (
+            <div className="mt-4 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+              <p className="text-xs text-blue-500 mb-2 flex items-center gap-1">
+                <Languages className="h-3 w-3" />
+                自动翻译
+              </p>
+              <div className="text-gray-700 leading-relaxed whitespace-pre-wrap">{translatedContent}</div>
+            </div>
+          )}
+
           {/* Share and Admin actions */}
           <div className="mt-6 pt-4 border-t border-gray-100 flex items-center space-x-3">
+            <button
+              onClick={handleTranslate}
+              disabled={translating}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+            >
+              {translating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Languages className="h-4 w-4" />
+              )}
+              <span>{translatedContent ? '显示原文' : '翻译'}</span>
+            </button>
             <button
               onClick={() => setShareModalOpen(true)}
               className="flex items-center space-x-1 text-sm text-gray-500 hover:text-primary-500 transition-colors"

@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import { I18nProvider } from './context/I18nContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -53,6 +54,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
+    <I18nProvider>
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-1">
@@ -110,5 +112,6 @@ export default function App() {
       </main>
       <Footer />
     </div>
+    </I18nProvider>
   );
 }

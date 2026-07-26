@@ -288,6 +288,25 @@ export const users = {
     }
     return request<any>(`/users/${userId}/voice-notes?${query.toString()}`);
   },
+
+  toggleFavorite: (userId: string, data: { item_id: string; item_type?: string }) =>
+    request<{ favorited: boolean }>(`/users/${userId}/favorites`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  checkFavorite: (userId: string, itemId: string, itemType: string = 'note') =>
+    request<{ favorited: boolean }>(`/users/${userId}/favorites/check?item_id=${itemId}&item_type=${itemType}`),
+
+  getFavorites: (userId: string, params?: { type?: string; page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) query.append(key, String(value));
+      });
+    }
+    return request<any>(`/users/${userId}/favorites?${query.toString()}`);
+  },
 };
 
 // Admin API

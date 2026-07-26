@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { notes } from '../services/api';
+import { notes, users } from '../services/api';
 import { Note } from '../types';
 import DocumentViewer from '../components/DocumentViewer';
 import CommentSection from '../components/CommentSection';
@@ -30,12 +30,22 @@ export default function NoteDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false);
+  const [togglingFavorite, setTogglingFavorite] = useState(false);
 
   useEffect(() => {
     if (id) {
       fetchNote(id);
     }
   }, [id]);
+
+  useEffect(() => {
+    if (user && note) {
+      users.checkFavorite(user.id, note.id).then(data => {
+        setIsFavorited(data.favorited);
+      }).catch(() => {});
+    }
+  }, [user, note]);
 
   const fetchNote = async (noteId: string) => {
     try {
@@ -71,6 +81,19 @@ export default function NoteDetail() {
 
   const handleShare = () => {
     setShareModalOpen(true);
+  };
+
+  const handleToggleFavorite = async () => {
+    if (!user || !note) return;
+    setTogglingFavorite(true);
+    try {
+      const result = await users.toggleFavorite(user.id, { item_id: note.id, item_type: 'note' });
+      setIsFavorited(result.favorited);
+    } catch (err) {
+      alert('操作失败');
+    } finally {
+      setTogglingFavorite(false);
+    }
   };
 
   const parseTags = (tags: string[] | string | undefined): string[] => {
@@ -172,11 +195,14 @@ export default function NoteDetail() {
                   <span>分享</span>
                 </button>
                 <button
-                  title="收藏功能开发中"
-                  className="flex items-center space-x-1 text-sm text-gray-400 cursor-not-allowed"
+                  onClick={handleToggleFavorite}
+                  disabled={!user || togglingFavorite}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
+                    isFavorited ? 'bg-yellow-50 text-yellow-600' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  } disabled:opacity-50`}
                 >
-                  <Bookmark className="h-4 w-4" />
-                  <span>收藏</span>
+                  <Bookmark className={`h-4 w-4 ${isFavorited ? 'fill-current' : ''}`} />
+                  <span>{isFavorited ? '已收藏' : '收藏'}</span>
                 </button>
                 {(isOwner || isAdmin) && (
                   <>

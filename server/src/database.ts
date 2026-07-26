@@ -148,6 +148,17 @@ function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_voice_notes_user_id ON voice_notes(user_id);
     CREATE INDEX IF NOT EXISTS idx_voice_notes_note_id ON voice_notes(note_id);
 
+    CREATE TABLE IF NOT EXISTS favorites (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      item_type TEXT NOT NULL DEFAULT 'note',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(user_id, item_id, item_type)
+    );
+    CREATE INDEX IF NOT EXISTS idx_favorites_user_id ON favorites(user_id);
+
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
     CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
   `);

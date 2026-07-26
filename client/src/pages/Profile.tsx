@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { users, notes } from '../services/api';
+import { users, notes, upload } from '../services/api';
 import { Note } from '../types';
 import {
   User,
@@ -18,6 +18,8 @@ import {
   BookOpen,
   TrendingUp,
   MessageCircle,
+  Bookmark,
+  Camera,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -28,17 +30,19 @@ export default function Profile() {
 
   const [profileUser, setProfileUser] = useState<any>(null);
   const [userNotes, setUserNotes] = useState<Note[]>([]);
-  const [activeTab, setActiveTab] = useState<'notes' | 'comments' | 'forum' | 'voice'>('notes');
+  const [activeTab, setActiveTab] = useState<'notes' | 'comments' | 'forum' | 'voice' | 'favorites'>('notes');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ username: '', bio: '' });
+  const [editForm, setEditForm] = useState({ username: '', bio: '', avatar: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [stats, setStats] = useState({ notes: 0, views: 0, comments: 0, forumPosts: 0 });
   const [saving, setSaving] = useState(false);
   const [userComments, setUserComments] = useState<any[]>([]);
   const [userForumPosts, setUserForumPosts] = useState<any[]>([]);
   const [userVoiceNotes, setUserVoiceNotes] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<any[]>([]);
 
   const isOwnProfile = !userId || (currentUser && currentUser.id === userId);
   const targetUserId = userId || currentUser?.id;
@@ -66,6 +70,11 @@ export default function Profile() {
         setUserVoiceNotes(data?.voice_notes || []);
       }).catch(() => {});
     }
+    if (activeTab === 'favorites' && favorites.length === 0 && isOwnProfile && targetUserId) {
+      users.getFavorites(targetUserId, { limit: 20 }).then(data => {
+        setFavorites(data?.items || []);
+      }).catch(() => {});
+    }
   }, [activeTab, targetUserId]);
 
   const fetchProfile = async (uid: string) => {
@@ -80,7 +89,7 @@ export default function Profile() {
       setUserNotes(notesData.data || []);
       setStats(statsData);
       if (userData) {
-        setEditForm({ username: userData.username || '', bio: userData.bio || '' });
+        setEditForm({ username: userData.username || '', bio: userData.bio || '', avatar: userData.avatar || '' });
       }
     } catch (err: any) {
       console.error('Failed to fetch profile:', err);
@@ -137,6 +146,21 @@ export default function Profile() {
     }
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const result = await upload.uploadImage(file);
+      await users.updateProfile({ avatar: result.url });
+      await updateProfile();
+    } catch (err: any) {
+      alert(err.message || '头像上传失败');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -168,17 +192,25 @@ export default function Profile() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8 mb-6">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between">
           <div className="flex items-center space-x-4">
-            {profileUser.avatar ? (
-              <img
-                src={profileUser.avatar}
-                alt={profileUser.username}
-                className="h-20 w-20 rounded-full object-cover"
-              />
-            ) : (
-              <div className="h-20 w-20 rounded-full bg-primary-100 flex items-center justify-center">
-                <User className="h-10 w-10 text-primary-600" />
-              </div>
-            )}
+            <div className="relative group">
+              {profileUser?.avatar ? (
+                <img src={profileUser.avatar} alt="" className="w-20 h-20 rounded-full object-cover" />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-primary-500 flex items-center justify-center">
+                  <User className="h-10 w-10 text-white" />
+                </div>
+              )}
+              {isOwnProfile && (
+                <label className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-5 w-5 text-white animate-spin" />
+                  ) : (
+                    <Camera className="h-5 w-5 text-white" />
+                  )}
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                </label>
+              )}
+            </div>
             <div>
               {editing ? (
                 <input
@@ -222,13 +254,24 @@ export default function Profile() {
         {/* Bio */}
         <div className="mt-4">
           {editing ? (
-            <textarea
-              value={editForm.bio}
-              onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-              placeholder="写一句个人简介..."
-              className="input-field"
-              rows={3}
-            />
+            <div className="space-y-3">
+              <textarea
+                value={editForm.bio}
+                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                placeholder="写一句个人简介..."
+                className="input-field"
+                rows={3}
+              />
+              <div>
+                <label className="text-sm text-gray-500">头像URL</label>
+                <input
+                  className="input-field mt-1"
+                  value={editForm.avatar || ''}
+                  onChange={(e) => setEditForm({ ...editForm, avatar: e.target.value })}
+                  placeholder="输入头像图片URL"
+                />
+              </div>
+            </div>
           ) : (
             profileUser.bio && <p className="text-gray-600">{profileUser.bio}</p>
           )}
@@ -303,6 +346,7 @@ export default function Profile() {
             { key: 'comments', label: '我的评论', icon: MessageSquare },
             { key: 'forum', label: '论坛帖子', icon: MessageSquare },
             { key: 'voice', label: '语音笔记', icon: Mic },
+            { key: 'favorites', label: '收藏', icon: Bookmark },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -458,6 +502,34 @@ export default function Profile() {
                         )}
                       </div>
                     </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'favorites' && (
+            <div>
+              {!isOwnProfile ? (
+                <div className="text-center py-12">
+                  <Bookmark className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">仅自己可见</p>
+                </div>
+              ) : favorites.length === 0 ? (
+                <div className="text-center py-12">
+                  <Bookmark className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">暂无收藏</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {favorites.map((item: any) => (
+                    <Link key={item.id} to={item.content !== undefined ? `/notes/${item.id}` : `/forum/${item.id}`} className="block p-4 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                      <h4 className="font-medium text-gray-900 hover:text-primary-600 truncate">{item.title}</h4>
+                      <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                        {item.category && <span className="px-2 py-0.5 bg-gray-100 rounded-full">{item.category}</span>}
+                        <span>收藏于 {format(new Date(item.favorited_at), 'yyyy-MM-dd', { locale: zhCN })}</span>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
