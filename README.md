@@ -112,9 +112,12 @@ npm --prefix client run preview
 
 构建预览默认在 `http://127.0.0.1:4173`，不是生产服务器。搜索页可切换笔记和论坛，并使用各自的分类。关键词、范围、分类、排序和页码保存在地址中；范围、分类和排序变更后从第一页开始。按回车或点击「搜索」可立即查询，不必等输入停顿；中文输入法组字过程中不会发出查询。按输入的字面文本匹配，例如 `100%` 不会误匹配 `100X`。请求失败可重试；搜索更新期间不展示上一条查询的结果。
 
+Markdown 编辑器保留工具栏和实时预览。常用语言（例如 JavaScript、Python）直接着色，其余语言的词法包在首次遇到时加载。即使扩展包未能加载，仍可编辑、预览和保存原文。此设置不改变已发布笔记的渲染。
+
 需要复跑有内容断言的浏览器检查时，先完成上述两项构建，并准备 Python Playwright 和本机 Chromium。
 从仓库根目录执行 `python tests/search_smoke.py --chromium /path/to/chromium`；
 加 `--dev` 则改测 Vite 开发模式，`--evidence /path/to/screenshots` 可保存不同屏宽的测试截图。脚本启动独立本机端口和临时 SQLite，只写人工测试数据。
+构建预览中可以另跑 `python tests/editor_bundle_smoke.py --chromium /path/to/chromium`，检查首次打开编辑器的 JavaScript 体积、实时预览、保存字段与私密笔记的可见性。
 
 ## 🌐 部署
 

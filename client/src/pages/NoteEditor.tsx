@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import MDEditor from '@uiw/react-md-editor';
+import MarkdownEditor from '../components/MarkdownEditor';
 import { notes, upload } from '../services/api';
 import { Note } from '../types';
 import VoiceRecorder from '../components/VoiceRecorder';
@@ -317,14 +317,7 @@ export default function NoteEditor() {
               </label>
               <span className="text-xs text-gray-400">图片将插入到编辑器光标位置</span>
             </div>
-            <div data-color-mode="light">
-              <MDEditor
-                value={content}
-                onChange={(val) => setContent(val || '')}
-                height={500}
-                preview="live"
-              />
-            </div>
+            <MarkdownEditor value={content} onChange={setContent} />
           </div>
         ) : (
           <div>
