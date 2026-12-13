@@ -30,6 +30,7 @@ export default function Navbar() {
     if (searchQuery.trim()) {
       navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
       setSearchQuery('');
+      setMobileMenuOpen(false);
     }
   };
 
@@ -38,6 +39,8 @@ export default function Navbar() {
     setUserMenuOpen(false);
     navigate('/');
   };
+
+  const onSearchPage = location.pathname === '/search';
 
   const navLinks = [
     { to: '/', label: t('nav.home') },
@@ -56,7 +59,7 @@ export default function Navbar() {
         <div className="flex items-center justify-between h-14">
           {/* Logo + nav links */}
           <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2 flex-shrink-0">
+            <Link to="/" aria-label={t('nav.home')} className="flex items-center gap-2 flex-shrink-0">
               <BookOpen className="h-6 w-6 text-primary-600" />
               <span className="text-lg font-bold text-gray-800 hidden sm:block">学习笔记</span>
             </Link>
@@ -66,6 +69,7 @@ export default function Navbar() {
                 <Link
                   key={link.to}
                   to={link.to}
+                  aria-current={isActive(link.to) ? 'page' : undefined}
                   className={`px-3 py-1.5 text-sm font-medium rounded transition-colors ${
                     isActive(link.to)
                       ? 'text-primary-600 bg-primary-50'
@@ -79,7 +83,7 @@ export default function Navbar() {
           </div>
 
           {/* Search bar */}
-          <form onSubmit={handleSearch} className="hidden sm:block flex-1 max-w-md mx-4">
+          {!onSearchPage && <form onSubmit={handleSearch} className="hidden sm:block flex-1 max-w-md mx-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
@@ -87,10 +91,11 @@ export default function Navbar() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索笔记、帖子..."
+                aria-label="站点搜索"
                 className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white"
               />
             </div>
-          </form>
+          </form>}
 
           {/* Right side */}
           <div className="flex items-center gap-2">
@@ -191,7 +196,11 @@ export default function Navbar() {
 
             {/* Mobile menu button */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="learnweb-mobile-nav"
+              aria-label="导航菜单"
               className="md:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -201,13 +210,14 @@ export default function Navbar() {
       </div>
 
       {/* Mobile menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-gray-200 bg-white">
+      <div id="learnweb-mobile-nav" hidden={!mobileMenuOpen} className="md:hidden border-t border-gray-200 bg-white">
+        {mobileMenuOpen && <>
           <div className="px-4 py-3 space-y-1">
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
+                aria-current={isActive(link.to) ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`block px-3 py-2 text-sm rounded ${
                   isActive(link.to)
@@ -230,7 +240,7 @@ export default function Navbar() {
           </div>
 
           {/* Mobile search */}
-          <form onSubmit={handleSearch} className="px-4 pb-3 sm:hidden">
+          {!onSearchPage && <form onSubmit={handleSearch} className="px-4 pb-3 sm:hidden">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
@@ -238,12 +248,13 @@ export default function Navbar() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索..."
+                aria-label="站点搜索"
                 className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
-          </form>
-        </div>
-      )}
+          </form>}
+        </>}
+      </div>
     </nav>
   );
 }
