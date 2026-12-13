@@ -23,6 +23,7 @@ export interface Note {
   view_count: number;
   created_at: string;
   updated_at: string;
+  username?: string | null;
   author?: User;
 }
 
@@ -52,6 +53,7 @@ export interface ForumPost {
   is_locked: boolean | number;
   created_at: string;
   updated_at: string;
+  username?: string | null;
   author?: User;
 }
 

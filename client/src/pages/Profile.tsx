@@ -83,7 +83,7 @@ export default function Profile() {
       const [userData, notesData, statsData] = await Promise.all([
         isOwnProfile ? Promise.resolve(currentUser) : users.getUser(uid),
         notes.getUserNotes(uid, { limit: 20 }).catch(() => ({ data: [], total: 0, page: 1, limit: 20 })),
-        users.getUserStats(uid).catch(() => ({ notes: 0, views: 0, comments: 0 })),
+        users.getUserStats(uid).catch(() => ({ notes: 0, views: 0, comments: 0, forumPosts: 0 })),
       ]);
       setProfileUser(userData);
       setUserNotes(notesData.data || []);

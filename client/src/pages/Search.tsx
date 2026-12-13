@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { notes, forum } from '../services/api';
 import { Note, ForumPost } from '../types';
@@ -19,88 +19,101 @@ import {
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
-const allCategories = [
+const noteCategories = [
   '学习笔记', '考试复习', '项目文档', '小学', '初中', '高中',
 ];
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [noteResults, setNoteResults] = useState<Note[]>([]);
-  const [forumResults, setForumResults] = useState<ForumPost[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [noteTotal, setNoteTotal] = useState(0);
-  const [forumTotal, setForumTotal] = useState(0);
-
-  const query = searchParams.get('q') || '';
-  const tab = searchParams.get('tab') || 'notes';
-  const page = parseInt(searchParams.get('page') || '1');
+  const query = (searchParams.get('q') || '').trim().slice(0, 200);
+  const tab = searchParams.get('tab') === 'forum' ? 'forum' : 'notes';
+  const rawPage = Number(searchParams.get('page') || 1);
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const category = searchParams.get('category') || '';
-  const sort = searchParams.get('sort') || 'newest';
+  const sort = ['popular', 'hottest'].includes(searchParams.get('sort') || '') ? 'popular' : 'newest';
   const limit = 10;
 
-  const debounceRef = useRef<NodeJS.Timeout>();
+  const [forumCategories, setForumCategories] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState(query);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<
+    | { key: string; tab: 'notes'; items: Note[]; total: number }
+    | { key: string; tab: 'forum'; items: ForumPost[]; total: number }
+    | { key: string; error: true }
+    | null
+  >(null);
+  const key = JSON.stringify([query, tab, page, category, sort, attempt]);
+  const current = result?.key === key ? result : null;
+  const loading = current === null;
+  const failed = current !== null && 'error' in current;
+  const noteResults = current && 'items' in current && current.tab === 'notes' ? current.items : [];
+  const forumResults = current && 'items' in current && current.tab === 'forum' ? current.items : [];
+  const totalResults = current && 'items' in current ? current.total : 0;
+  const categories = tab === 'notes' ? noteCategories : forumCategories;
 
   useEffect(() => {
     setInputValue(query);
   }, [query]);
 
   useEffect(() => {
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      if (inputValue !== query) {
-        updateParams({ q: inputValue });
-      }
+    const term = inputValue.trim().slice(0, 200);
+    if (term === query) return;
+    const timer = setTimeout(() => {
+      setSearchParams(prev => {
+        const next = new URLSearchParams(prev);
+        if (term) next.set('q', term);
+        else next.delete('q');
+        next.delete('page');
+        return next;
+      }, { replace: true });
     }, 400);
-    return () => clearTimeout(debounceRef.current);
-  }, [inputValue]);
+    return () => clearTimeout(timer);
+  }, [inputValue, query, setSearchParams]);
 
   useEffect(() => {
-    performSearch();
-  }, [query, tab, page, category, sort]);
+    if (tab !== 'forum') return;
+    const controller = new AbortController();
+    forum.getCategories(controller.signal)
+      .then(values => { if (!controller.signal.aborted) setForumCategories(values); })
+      .catch(() => { if (!controller.signal.aborted) setForumCategories([]); });
+    return () => controller.abort();
+  }, [tab]);
 
-  const performSearch = async () => {
-    setLoading(true);
-    try {
-      if (tab === 'notes') {
-        const data = await notes.getNotes({
-          page,
-          limit,
-          search: query || undefined,
-          category: category || undefined,
-          sort,
-        });
-        setNoteResults(data.data || []);
-        setNoteTotal(data.total || 0);
-      } else {
-        const data = await forum.getPosts({
-          page,
-          limit,
-          search: query || undefined,
-          category: category || undefined,
-          sort,
-        });
-        setForumResults(data.data || []);
-        setForumTotal(data.total || 0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const run = async () => {
+      const filters = { page, limit, search: query || undefined, category: category || undefined };
+      try {
+        if (tab === 'notes') {
+          const data = await notes.getNotes({ ...filters, sort }, controller.signal);
+          if (!controller.signal.aborted) {
+            setResult({ key, tab, items: data.data, total: data.total });
+          }
+        } else {
+          const data = await forum.getPosts({ ...filters, sort: sort === 'popular' ? 'hottest' : 'newest' },
+            controller.signal);
+          if (!controller.signal.aborted) {
+            setResult({ key, tab, items: data.data, total: data.total });
+          }
+        }
+      } catch {
+        if (!controller.signal.aborted) setResult({ key, error: true });
       }
-    } catch (error) {
-      console.error('Search failed:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    void run();
+    return () => controller.abort();
+  }, [key, query, tab, page, limit, category, sort]);
 
   const updateParams = (updates: Record<string, string>) => {
     const newParams = new URLSearchParams(searchParams);
-    Object.entries(updates).forEach(([key, value]) => {
-      if (value) {
-        newParams.set(key, value);
-      } else {
-        newParams.delete(key);
-      }
+    const scopeChanged = updates.tab !== undefined && updates.tab !== tab;
+    Object.entries(updates).forEach(([param, value]) => {
+      if (value) newParams.set(param, value);
+      else newParams.delete(param);
     });
-    if (updates.tab !== undefined || updates.q !== undefined || updates.category !== undefined) {
-      newParams.set('page', '1');
+    if (scopeChanged) newParams.delete('category');
+    if (scopeChanged || updates.q !== undefined || updates.category !== undefined || updates.sort !== undefined) {
+      newParams.delete('page');
     }
     setSearchParams(newParams);
   };
@@ -109,11 +122,11 @@ export default function Search() {
     updateParams({ category: '' });
   };
 
-  const totalPages = Math.ceil((tab === 'notes' ? noteTotal : forumTotal) / limit);
+  const totalPages = Math.ceil(totalResults / limit);
 
-  const highlightText = (text: string, maxLength = 150) => {
-    if (!query) return text.substring(0, maxLength);
-    const truncated = text.substring(0, maxLength);
+  const highlightText = (text: string | null | undefined, maxLength = 150) => {
+    const truncated = (text ?? '').substring(0, maxLength);
+    if (!query) return truncated;
     const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escaped})`, 'i');
     const parts = truncated.split(regex);
@@ -128,8 +141,6 @@ export default function Search() {
     );
   };
 
-  const totalResults = tab === 'notes' ? noteTotal : forumTotal;
-
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Search input */}
@@ -141,6 +152,8 @@ export default function Search() {
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             placeholder="搜索笔记、帖子..."
+            aria-label="搜索笔记、帖子"
+            maxLength={200}
             className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent shadow-sm"
           />
         </div>
@@ -160,7 +173,7 @@ export default function Search() {
           >
             全部
           </button>
-          {allCategories.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => updateParams({ category: cat })}
@@ -184,7 +197,7 @@ export default function Search() {
             <span className="text-primary-700 font-medium">
               正在浏览「{category}」分类
             </span>
-            {!loading && (
+            {!loading && !failed && (
               <span className="text-primary-500 text-sm">（共 {totalResults} 篇）</span>
             )}
           </div>
@@ -209,7 +222,7 @@ export default function Search() {
           }`}
         >
           <FileText className="h-4 w-4" />
-          <span>笔记 ({noteTotal})</span>
+          <span>笔记{tab === 'notes' && !loading && !failed ? ` (${totalResults})` : ''}</span>
         </button>
         <button
           onClick={() => updateParams({ tab: 'forum' })}
@@ -220,7 +233,7 @@ export default function Search() {
           }`}
         >
           <MessageSquare className="h-4 w-4" />
-          <span>论坛帖子 ({forumTotal})</span>
+          <span>论坛帖子{tab === 'forum' && !loading && !failed ? ` (${totalResults})` : ''}</span>
         </button>
       </div>
 
@@ -255,6 +268,11 @@ export default function Search() {
             </div>
           ))}
         </div>
+      ) : failed ? (
+        <div role="alert" className="card p-6">
+          <p>搜索暂时不可用，请重试。</p>
+          <button className="btn-primary mt-3" onClick={() => setAttempt(value => value + 1)}>重试</button>
+        </div>
       ) : tab === 'notes' ? (
         noteResults.length === 0 ? (
           <div className="text-center py-16">
@@ -284,10 +302,10 @@ export default function Search() {
                       {highlightText(note.content)}
                     </p>
                     <div className="mt-3 flex items-center space-x-4 text-xs text-gray-400">
-                      {note.author && (
+                      {(note.author?.username || note.username) && (
                         <span className="flex items-center space-x-1">
                           <User className="h-3 w-3" />
-                          <span>{note.author.username}</span>
+                          <span>{note.author?.username || note.username}</span>
                         </span>
                       )}
                       <span className="flex items-center space-x-1">
@@ -338,10 +356,10 @@ export default function Search() {
                 {highlightText(post.content)}
               </p>
               <div className="mt-3 flex items-center space-x-4 text-xs text-gray-400">
-                {post.author && (
+                {(post.author?.username || post.username) && (
                   <span className="flex items-center space-x-1">
                     <User className="h-3 w-3" />
-                    <span>{post.author.username}</span>
+                    <span>{post.author?.username || post.username}</span>
                   </span>
                 )}
                 <span className="flex items-center space-x-1">
@@ -368,7 +386,7 @@ export default function Search() {
         <div className="mt-8 flex items-center justify-center space-x-2">
           <button
             onClick={() => updateParams({ page: String(page - 1) })}
-            disabled={page === 1}
+            disabled={page <= 1}
             className="p-2 rounded-lg border border-gray-200 disabled:opacity-50 hover:bg-gray-50"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -392,7 +410,7 @@ export default function Search() {
           })}
           <button
             onClick={() => updateParams({ page: String(page + 1) })}
-            disabled={page === totalPages}
+            disabled={page >= totalPages}
             className="p-2 rounded-lg border border-gray-200 disabled:opacity-50 hover:bg-gray-50"
           >
             <ChevronRight className="h-4 w-4" />

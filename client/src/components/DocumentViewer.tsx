@@ -24,8 +24,6 @@ export default function DocumentViewer({ content, fileType, fileUrl }: DocumentV
       loadWordDocument();
     } else if (fileType === 'pdf' && fileUrl) {
       loadPdfDocument();
-    } else if (fileType === 'latex') {
-      renderLatex(content);
     } else {
       setRenderedContent(content);
     }
@@ -64,32 +62,6 @@ export default function DocumentViewer({ content, fileType, fileUrl }: DocumentV
       console.error('Failed to load PDF:', error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const renderLatex = (text: string) => {
-    try {
-      let processed = text;
-      processed = processed.replace(/\$\$([\s\S]*?)\$\$/g, (_match, math) => {
-        try {
-          const katex = require('katex');
-          return `<div class="katex-display">${katex.renderToString(math.trim(), { displayMode: true, throwOnError: false })}</div>`;
-        } catch {
-          return `<div class="katex-display">${math}</div>`;
-        }
-      });
-      processed = processed.replace(/\$([^\$\n]+?)\$/g, (_match, math) => {
-        try {
-          const katex = require('katex');
-          return katex.renderToString(math.trim(), { displayMode: false, throwOnError: false });
-        } catch {
-          return math;
-        }
-      });
-      setRenderedContent(processed);
-    } catch (error) {
-      console.error('Failed to render LaTeX:', error);
-      setRenderedContent(content);
     }
   };
 
@@ -164,15 +136,6 @@ export default function DocumentViewer({ content, fileType, fileUrl }: DocumentV
   }
 
   if (fileType === 'word') {
-    return (
-      <div
-        className="prose max-w-none"
-        dangerouslySetInnerHTML={{ __html: renderedContent }}
-      />
-    );
-  }
-
-  if (fileType === 'latex') {
     return (
       <div
         className="prose max-w-none"

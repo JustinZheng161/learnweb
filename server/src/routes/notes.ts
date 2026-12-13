@@ -23,8 +23,8 @@ router.get('/', optionalAuth, (req: Request, res: Response): void => {
     }
 
     if (search) {
-      whereClause += ' AND (n.title LIKE ? OR n.content LIKE ?)';
-      const searchTerm = `%${search}%`;
+      whereClause += " AND (n.title LIKE ? ESCAPE '!' OR n.content LIKE ? ESCAPE '!')";
+      const searchTerm = `%${String(search).replace(/[!%_]/g, character => `!${character}`)}%`;
       params.push(searchTerm, searchTerm);
     }
 
@@ -38,11 +38,11 @@ router.get('/', optionalAuth, (req: Request, res: Response): void => {
       params.push(`%${tags}%`);
     }
 
-    let orderBy = 'ORDER BY n.created_at DESC';
+    let orderBy = 'ORDER BY n.created_at DESC, n.id ASC';
     if (sort === 'popular') {
-      orderBy = 'ORDER BY n.view_count DESC';
+      orderBy = 'ORDER BY n.view_count DESC, n.created_at DESC, n.id ASC';
     } else if (sort === 'oldest') {
-      orderBy = 'ORDER BY n.created_at ASC';
+      orderBy = 'ORDER BY n.created_at ASC, n.id ASC';
     }
 
     const countSql = `SELECT COUNT(*) as total FROM notes n ${whereClause}`;

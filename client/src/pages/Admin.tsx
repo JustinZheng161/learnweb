@@ -39,7 +39,7 @@ export default function Admin() {
   const [total, setTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const debounceRef = useRef<NodeJS.Timeout>();
+  const debounceRef = useRef<number>();
   const [recentNotes, setRecentNotes] = useState<Note[]>([]);
   const [recentUsers, setRecentUsers] = useState<User[]>([]);
   const [confirmAction, setConfirmAction] = useState<{ type: string; id: string; label: string } | null>(null);
@@ -59,7 +59,7 @@ export default function Admin() {
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
+    debounceRef.current = window.setTimeout(() => {
       setDebouncedQuery(searchQuery);
       setPage(1);
     }, 300);

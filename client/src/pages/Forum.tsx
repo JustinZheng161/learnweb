@@ -35,7 +35,7 @@ export default function Forum() {
   const searchQuery = searchParams.get('q') || '';
   const limit = 10;
 
-  const debounceRef = useRef<NodeJS.Timeout>();
+  const debounceRef = useRef<number>();
   const [inputValue, setInputValue] = useState(searchQuery);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function Forum() {
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
+    debounceRef.current = window.setTimeout(() => {
       if (inputValue !== searchQuery) {
         updateParams({ q: inputValue });
       }
@@ -91,7 +91,7 @@ export default function Forum() {
 
   const fetchHotPosts = async () => {
     try {
-      const data = await forum.getPosts({ limit: 5, sort: 'popular' });
+      const data = await forum.getPosts({ limit: 5, sort: 'hottest' });
       setHotPosts(data.data || []);
     } catch {
       // Ignore

@@ -68,7 +68,7 @@ export default function NoteEditor() {
       setCategory(note.category || '');
       setTags(Array.isArray(note.tags) ? note.tags.join(', ') : (note.tags || ''));
       setFileType(note.file_type);
-      setIsPublic(note.is_public);
+      setIsPublic(note.is_public === true || note.is_public === 1);
       setCoverImage(note.cover_image || '');
       setFileUrl(note.file_url || '');
     } catch (err: any) {
@@ -156,7 +156,8 @@ export default function NoteEditor() {
         tags: tags
           .split(',')
           .map((t) => t.trim())
-          .filter(Boolean),
+          .filter(Boolean)
+          .join(','),
         file_type: fileType,
         file_url: fileUrl || undefined,
         cover_image: coverImage || undefined,
@@ -381,7 +382,10 @@ export default function NoteEditor() {
         <div className="flex items-center space-x-3">
           <button
             type="button"
-            onClick={() => setIsPublic(!isPublic)}
+            role="switch"
+            aria-label="公开笔记"
+            aria-checked={isPublic}
+            onClick={() => setIsPublic(value => !value)}
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
               isPublic ? 'bg-primary-500' : 'bg-gray-300'
             }`}

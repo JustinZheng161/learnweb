@@ -93,14 +93,14 @@ function transformPaginated<T>(data: any, key: string): PaginatedResponse<T> {
 
 // Notes API
 export const notes = {
-  getNotes: async (params?: { page?: number; limit?: number; category?: string; search?: string; sort?: string }) => {
+  getNotes: async (params?: { page?: number; limit?: number; category?: string; search?: string; sort?: string }, signal?: AbortSignal) => {
     const query = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined) query.append(key, String(value));
       });
     }
-    const data = await request<any>(`/notes?${query.toString()}`);
+    const data = await request<any>(`/notes?${query.toString()}`, { signal });
     return transformPaginated<Note>(data, 'notes');
   },
 
@@ -166,18 +166,18 @@ export const comments = {
 
 // Forum API
 export const forum = {
-  getPosts: async (params?: { page?: number; limit?: number; category?: string; search?: string; sort?: string }) => {
+  getPosts: async (params?: { page?: number; limit?: number; category?: string; search?: string; sort?: string }, signal?: AbortSignal) => {
     const query = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined) query.append(key, String(value));
       });
     }
-    const data = await request<any>(`/forum?${query.toString()}`);
+    const data = await request<any>(`/forum?${query.toString()}`, { signal });
     return transformPaginated<ForumPost>(data, 'posts');
   },
 
-  getCategories: () => request<string[]>('/forum/categories'),
+  getCategories: (signal?: AbortSignal) => request<string[]>('/forum/categories', { signal }),
 
   getPost: (id: string) => request<ForumPost>(`/forum/${id}`),
 
@@ -312,7 +312,14 @@ export const users = {
 // Admin API
 export const admin = {
   getDashboard: () =>
-    request<{ users: number; notes: number; comments: number; posts: number }>('/admin/dashboard'),
+    request<{
+      total_users: number;
+      total_notes: number;
+      total_comments: number;
+      total_posts: number;
+      new_users_today: number;
+      new_notes_today: number;
+    }>('/admin/dashboard'),
 
   getUsers: async (params?: { page?: number; limit?: number; search?: string }) => {
     const query = new URLSearchParams();

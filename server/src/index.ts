@@ -45,7 +45,11 @@ const rateLimiter = (req: Request, res: Response, next: NextFunction): void => {
 };
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT || '3001');
+const HOST = process.env.HOST || '127.0.0.1';
+if (!Number.isSafeInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error('PORT must be an integer between 1 and 65535');
+}
 
 const uploadsDir = path.join(__dirname, '../uploads');
 const uploadsAudioDir = path.join(uploadsDir, 'audio');
@@ -59,11 +63,21 @@ const dataDir = path.join(__dirname, '../data');
 });
 
 const allowedOrigins = [
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
   'http://localhost:5173',
   'http://localhost:8088',
   'http://costar.us.ci',
   'https://costar.us.ci',
 ];
+const extraWebOrigin = process.env.LEARNWEB_WEB_ORIGIN;
+if (extraWebOrigin) {
+  const parsed = new URL(extraWebOrigin);
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.origin !== extraWebOrigin) {
+    throw new Error('LEARNWEB_WEB_ORIGIN must be a single http(s) origin without a trailing slash');
+  }
+  allowedOrigins.push(extraWebOrigin);
+}
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -300,9 +314,8 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
-app.listen(PORT, () => {
-  console.log(`服务器已启动，监听端口 ${PORT}`);
-  console.log(`API 地址: http://localhost:${PORT}/api`);
+app.listen(PORT, HOST, () => {
+  console.log(`服务器已启动：${HOST}:${PORT}`);
 });
 
 export default app;

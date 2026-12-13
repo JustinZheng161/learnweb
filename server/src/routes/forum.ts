@@ -27,16 +27,16 @@ router.get('/', optionalAuth, (req: Request, res: Response): void => {
     }
 
     if (search) {
-      whereClauses.push('(p.title LIKE ? OR p.content LIKE ?)');
-      const searchTerm = `%${search}%`;
+      whereClauses.push("(p.title LIKE ? ESCAPE '!' OR p.content LIKE ? ESCAPE '!')");
+      const searchTerm = `%${String(search).replace(/[!%_]/g, character => `!${character}`)}%`;
       params.push(searchTerm, searchTerm);
     }
 
     const whereStr = whereClauses.length > 0 ? 'WHERE ' + whereClauses.join(' AND ') : '';
 
-    let orderBy = 'ORDER BY p.is_pinned DESC, p.created_at DESC';
+    let orderBy = 'ORDER BY p.is_pinned DESC, p.created_at DESC, p.id ASC';
     if (sort === 'hottest') {
-      orderBy = 'ORDER BY p.is_pinned DESC, p.reply_count DESC, p.view_count DESC';
+      orderBy = 'ORDER BY p.is_pinned DESC, p.reply_count DESC, p.view_count DESC, p.created_at DESC, p.id ASC';
     }
 
     const countSql = `SELECT COUNT(*) as total FROM forum_posts p ${whereStr}`;

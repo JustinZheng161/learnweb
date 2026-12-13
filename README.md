@@ -2,7 +2,7 @@
   <img src="https://img.shields.io/badge/LearnWeb-学习笔记汇聚平台-blue?style=for-the-badge" alt="LearnWeb" />
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Vite-5-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
   <img src="https://img.shields.io/badge/Express-4-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
 </p>
@@ -31,7 +31,6 @@
 - **多格式笔记创建** — 支持富文本编辑器，轻松创建图文并茂的学习笔记
 - **分类与标签** — 按学科、年级、类型等多维度组织笔记，快速检索
 - **文件上传与管理** — 支持图片、PDF、Office 文档等多种附件上传
-- **版本管理** — 笔记修改历史追踪，随时回溯
 
 ### 🎬 多媒体支持
 - **图片画廊** — 支持多图上传与预览
@@ -75,75 +74,51 @@
 
 ## 🚀 快速开始
 
-### 环境要求
+### 本机开发（两个终端）
 
-- **Node.js** >= 18.x
-- **npm** >= 9.x 或 **yarn** >= 1.22.x
-
-### 安装步骤
+本说明以 Node.js 24 和配套 npm 为准。客户端和服务端各自有 `package.json` 和 npm 锁文件，不要在仓库根目录安装或启动。
 
 ```bash
-# 1. 克隆仓库
-git clone https://github.com/JustinZheng161/learnweb.git
-cd learnweb
-
-# 2. 安装依赖
-npm install
-
-# 3. 启动开发服务器
+# 终端 1：从仓库根目录出发
+cd server
+npm ci
+cp .env.example .env
+# 在 .env 中把 JWT_SECRET 改成自己的长随机值；不要提交该文件
 npm run dev
 ```
 
-启动完成后，访问以下地址：
-- **前端**：`http://localhost:5173`
-- **后端 API**：`http://localhost:3000`
+服务端默认在 `http://127.0.0.1:3001` 监听。空数据库会自动初始化，无需运行历史种子脚本。若当前平台没有 SQLite 原生模块的预编译包，安装需要 Python、C/C++ 编译器和 Node 头文件。
 
-### 项目结构
-
-```
-learnweb/
-├── client/                 # 前端源码
-│   ├── src/
-│   │   ├── components/     # 通用组件
-│   │   ├── pages/          # 页面组件
-│   │   ├── hooks/          # 自定义 Hooks
-│   │   ├── utils/          # 工具函数
-│   │   └── App.tsx         # 应用入口
-│   ├── index.html
-│   └── vite.config.ts
-├── server/                 # 后端源码
-│   ├── routes/             # API 路由
-│   ├── middleware/          # 中间件
-│   ├── db/                 # 数据库相关
-│   └── index.ts            # 服务入口
-├── package.json
-└── README.md
+```bash
+# 终端 2：从仓库根目录出发
+cd client
+npm ci
+npm run dev
 ```
 
----
+打开 `http://127.0.0.1:5173`。Vite 把 `/api` 请求发给本机后端。若修改后端的 `PORT`，启动 Vite 时同步设置 `LEARNWEB_API_PORT`。两个 Vite 端口被占用时会报错，不会自行换端口。默认配置不监听局域网或公网。若另外指定前端端口，也需在后端设置
+`LEARNWEB_WEB_ORIGIN`（完整来源，例如 `http://127.0.0.1:5174`，末尾不带斜线）。
+
+### 构建与本机验收
+
+```bash
+npm --prefix server run build
+npm --prefix client run typecheck
+npm --prefix client run build
+npm --prefix server start
+# 另开终端，验证已构建的前端
+npm --prefix client run preview
+```
+
+构建预览默认在 `http://127.0.0.1:4173`，不是生产服务器。搜索可切换笔记和论坛，使用各自的分类；切换排序后从第一页开始。按输入的字面文本匹配，例如 `100%` 不会误匹配 `100X`。请求失败会提供重试按钮，不显示旧结果。
+
+需要复跑有内容断言的浏览器检查时，先完成上述两项构建，并准备 Python Playwright 和本机 Chromium。
+从仓库根目录执行 `python tests/search_smoke.py --chromium /path/to/chromium`；
+加 `--dev` 则改测 Vite 开发模式。脚本启动独立本机端口和临时 SQLite，只写人工测试数据。
 
 ## 🌐 部署
 
-### 生产环境构建
-
-```bash
-# 构建前端
-npm run build
-
-# 启动生产服务器
-npm start
-```
-
-### 部署建议
-
-| 平台 | 说明 |
-|------|------|
-| **Vercel / Netlify** | 适合前端静态资源托管 |
-| **Railway / Render** | 全栈应用一键部署 |
-| **Docker** | 容器化部署，环境一致性强 |
-| **VPS** | 如阿里云、腾讯云等，自由度最高 |
-
-> 💡 **提示**：部署前请确保配置好环境变量，包括数据库路径、JWT 密钥等敏感信息。
+此仓库没有完整部署方案。本机预览不等于上线验收；公开部署前需另行核验附件访问控制、原生依赖、数据库备份恢复、登录配置和 TLS，并通过同源反向代理连接前端与 API。
 
 ---
 
