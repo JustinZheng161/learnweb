@@ -1,11 +1,7 @@
 import { Client } from 'ssh2';
+import { loadSshConfig } from './ssh-config.mjs';
 
-const SSH_CONFIG = {
-  host: '154.84.59.36',
-  port: 4544,
-  username: 'root',
-  password: 'wvbcNCDV1153'
-};
+const SSH_CONFIG = loadSshConfig();
 
 function sshExec(conn, cmd, timeout = 15000) {
   return new Promise((resolve, reject) => {
